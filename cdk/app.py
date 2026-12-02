@@ -3,7 +3,7 @@ import os
 
 import aws_cdk as cdk
 
-from stack import HlsLpdaacReconciliationStack
+from stack import HlsLpdaacReconciliationStack, parse_paused
 
 stack_name = os.environ["HLS_LPDAAC_STACK"]
 inventory_reports_id = os.environ["HLS_LPDAAC_INVENTORY_REPORTS_ID"]
@@ -21,7 +21,7 @@ managed_policy_name = os.getenv(
 # This is used to help side by side test
 report_extension = os.getenv("HLS_LPDAAC_REPORT_SUFFIX", ".rpt")
 # Pause sending reconciliation requests to LPDAAC (reports are still generated)
-paused = os.getenv("HLS_LPDAAC_PAUSED", "false").lower() in ("true", "1", "yes")
+paused = parse_paused(os.getenv("HLS_LPDAAC_PAUSED", ""))
 
 HlsLpdaacReconciliationStack(
     app := cdk.App(),

@@ -143,19 +143,26 @@ is the single source of truth for whether requests are paused.  Every deploy,
 manual or automatic, reads it, so a merge to `main` or a published release
 during a pause keeps requests paused.
 
-To pause, set the variable on the affected environment and redeploy:
+`HLS_LPDAAC_PAUSED` must be `true` or `false` (`1`/`0` and `yes`/`no` are also
+accepted); any other value fails the deploy.
+
+To pause, set the variable on the affected environment and redeploy.  A manual
+deploy to `prod` must run from a release tag, so that it redeploys the latest
+release:
 
 ```plain
 gh variable set HLS_LPDAAC_PAUSED --env prod --body true
-gh workflow run main.yml -f environment=prod
+gh workflow run main.yml --ref "$(gh release view --json tagName -q .tagName)" -f environment=prod
 ```
 
 To resume, set it back to `false` (or delete it) and redeploy:
 
 ```plain
 gh variable set HLS_LPDAAC_PAUSED --env prod --body false
-gh workflow run main.yml -f environment=prod
+gh workflow run main.yml --ref "$(gh release view --json tagName -q .tagName)" -f environment=prod
 ```
+
+For `dev`, use `--env dev` and `-f environment=dev`, which deploys `main`.
 
 The deploy workflow's run summary reports whether requests are paused.  Do not
 enable or disable the event source mapping in the AWS console, because the

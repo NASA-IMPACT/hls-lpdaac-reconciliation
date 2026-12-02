@@ -3,7 +3,7 @@ from typing import Any
 import aws_cdk as cdk
 import pytest
 from aws_cdk.assertions import Match, Template
-from stack import HlsLpdaacReconciliationStack
+from stack import HlsLpdaacReconciliationStack, parse_paused
 
 
 def make_template(**kwargs: Any) -> Template:
@@ -51,3 +51,26 @@ def test_request_queue_has_dlq() -> None:
             "RedrivePolicy": Match.object_like({"maxReceiveCount": 3}),
         },
     )
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("", False),
+        ("false", False),
+        ("0", False),
+        ("No", False),
+        ("true", True),
+        ("TRUE", True),
+        ("1", True),
+        (" yes ", True),
+    ],
+)
+def test_parse_paused(value: str, expected: bool) -> None:
+    assert parse_paused(value) is expected
+
+
+@pytest.mark.parametrize("value", ["on", "y", "paused"])
+def test_parse_paused_rejects_unknown_value(value: str) -> None:
+    with pytest.raises(ValueError, match="HLS_LPDAAC_PAUSED"):
+        parse_paused(value)

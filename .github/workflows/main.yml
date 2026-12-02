@@ -175,10 +175,14 @@ jobs:
           command: make deploy
 
   deploy-prod:
-    # Deploy to Prod on publishing a release (tag), or on manual dispatch
+    # Deploy to Prod on publishing a release (tag), or on manual dispatch of a tag
     if: >-
       github.event_name == 'release'
-      || (github.event_name == 'workflow_dispatch' && inputs.environment == 'prod')
+      || (
+        github.event_name == 'workflow_dispatch'
+        && inputs.environment == 'prod'
+        && startsWith(github.ref, 'refs/tags/')
+      )
     runs-on: ubuntu-latest
     environment: prod
     steps:

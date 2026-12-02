@@ -14,6 +14,20 @@ from aws_cdk import aws_sns_subscriptions as subs
 from constructs import Construct
 
 
+def parse_paused(value: str) -> bool:
+    """Parse the value of HLS_LPDAAC_PAUSED, rejecting unrecognized values."""
+
+    normalized = value.strip().lower()
+
+    if normalized in ("true", "1", "yes"):
+        return True
+    if normalized in ("", "false", "0", "no"):
+        return False
+
+    msg = f"Invalid HLS_LPDAAC_PAUSED value {value!r}: use 'true' or 'false'"
+    raise ValueError(msg)
+
+
 class HlsLpdaacReconciliationStack(Stack):
     def __init__(
         self,
