@@ -20,6 +20,8 @@ managed_policy_name = os.getenv(
 # Add ability to override report extension to prevent triggering LPDAAC notifications.
 # This is used to help side by side test
 report_extension = os.getenv("HLS_LPDAAC_REPORT_SUFFIX", ".rpt")
+# Pause sending reconciliation requests to LPDAAC (reports are still generated)
+paused = os.getenv("HLS_LPDAAC_PAUSED", "false").lower() in ("true", "1", "yes")
 
 HlsLpdaacReconciliationStack(
     app := cdk.App(),
@@ -34,6 +36,7 @@ HlsLpdaacReconciliationStack(
     notification_email_address=notification_email_address,
     report_extension=report_extension,
     managed_policy_name=managed_policy_name,
+    paused=paused,
 )
 
 for k, v in dict(

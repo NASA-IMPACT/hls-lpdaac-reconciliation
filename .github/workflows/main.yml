@@ -2,6 +2,14 @@ name: Test and Deploy Stack
 
 on:
   workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to deploy
+        required: true
+        type: choice
+        options:
+          - dev
+          - prod
   release:
     types:
       - published
@@ -127,8 +135,10 @@ jobs:
         run: make destroy-it
 
   deploy-dev:
-    # Deploy to Dev only on push (merge) to main
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Deploy to Dev on push (merge) to main, or on manual dispatch
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')
+      || (github.event_name == 'workflow_dispatch' && inputs.environment == 'dev')
     runs-on: ubuntu-latest
     environment: dev
     steps:
@@ -152,6 +162,10 @@ jobs:
                       # Standard format for single lines
                       print(f"{name}={value}", file=env_file)
 
+      - name: Report whether reconciliation requests are paused
+        run: |
+          echo "Reconciliation requests paused: ${HLS_LPDAAC_PAUSED:-false}" | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Deploy dev stack
         uses: ./.github/actions/deploy
         with:
@@ -161,8 +175,10 @@ jobs:
           command: make deploy
 
   deploy-prod:
-    # Deploy to Prod only on publishing a release (tag)
-    if: github.event_name == 'release'
+    # Deploy to Prod on publishing a release (tag), or on manual dispatch
+    if: >-
+      github.event_name == 'release'
+      || (github.event_name == 'workflow_dispatch' && inputs.environment == 'prod')
     runs-on: ubuntu-latest
     environment: prod
     steps:
@@ -185,6 +201,10 @@ jobs:
                   else:
                       # Standard format for single lines
                       print(f"{name}={value}", file=env_file)
+
+      - name: Report whether reconciliation requests are paused
+        run: |
+          echo "Reconciliation requests paused: ${HLS_LPDAAC_PAUSED:-false}" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Deploy production stack
         uses: ./.github/actions/deploy

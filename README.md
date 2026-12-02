@@ -123,3 +123,40 @@ where:
   workflow logs, but the function will not be executed.  If not specified, this
   defaults to `false`, meaning that the function will be invoked with an
   invocation type of `Event`.
+
+## Pausing Reconciliation Requests to LP DAAC
+
+LP DAAC may occasionally ask us to pause sending reconciliation requests (for
+example, during a maintenance window).  Pausing stops only the sending of
+requests: inventory reports continue to be generated daily.
+
+When an inventory report (`.rpt`) is written, an S3 notification is delivered
+to a queue owned by this stack, which the request Lambda function consumes
+through an SQS event source mapping.  While the mapping is disabled,
+notifications accumulate in the queue and are sent to LP DAAC once it is
+re-enabled.  The queue retains messages for 14 days, so reports generated more
+than 14 days before resuming are dropped and must be resent manually.  Messages
+that fail 3 times are moved to a dead-letter queue.
+
+The `HLS_LPDAAC_PAUSED` variable of the GitHub environment (`dev` or `prod`)
+is the single source of truth for whether requests are paused.  Every deploy,
+manual or automatic, reads it, so a merge to `main` or a published release
+during a pause keeps requests paused.
+
+To pause, set the variable on the affected environment and redeploy:
+
+```plain
+gh variable set HLS_LPDAAC_PAUSED --env prod --body true
+gh workflow run main.yml -f environment=prod
+```
+
+To resume, set it back to `false` (or delete it) and redeploy:
+
+```plain
+gh variable set HLS_LPDAAC_PAUSED --env prod --body false
+gh workflow run main.yml -f environment=prod
+```
+
+The deploy workflow's run summary reports whether requests are paused.  Do not
+enable or disable the event source mapping in the AWS console, because the
+deployed stack would no longer match `HLS_LPDAAC_PAUSED`.
