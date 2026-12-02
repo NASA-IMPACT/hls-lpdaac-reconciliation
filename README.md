@@ -155,6 +155,30 @@ gh variable set HLS_LPDAAC_PAUSED --env prod --body true
 gh workflow run main.yml --ref "$(gh release view --json tagName -q .tagName)" -f environment=prod
 ```
 
+Resume only after LP DAAC has caught up on the granule notifications held back
+during the pause.  An LP DAAC outage usually also pauses
+[hls-lpdaac](https://github.com/NASA-IMPACT/hls-lpdaac), which queues granule
+notifications the same way.  If reconciliation requests are sent before LP DAAC
+has ingested that backlog, LP DAAC reports the not-yet-ingested granules as
+discrepancies, and the response handler triggers a duplicate notification for
+each of them.  Resume in this order:
+
+1. Resume hls-lpdaac (both the forward and historical stacks).
+2. Wait until the hls-lpdaac notification queues are empty, i.e., both
+   `ApproximateNumberOfMessages` and `ApproximateNumberOfMessagesNotVisible`
+   are `0`:
+
+   ```plain
+   aws sqs get-queue-attributes \
+       --queue-url <hls-lpdaac notification queue URL> \
+       --attribute-names ApproximateNumberOfMessages ApproximateNumberOfMessagesNotVisible
+   ```
+
+   An empty queue means the notifications were delivered, not ingested, so
+   allow time for LP DAAC to finish ingesting them before the next step.
+
+3. Resume reconciliation requests (below).
+
 To resume, set it back to `false` (or delete it) and redeploy:
 
 ```plain
