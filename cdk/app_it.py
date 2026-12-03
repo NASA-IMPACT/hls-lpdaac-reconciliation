@@ -6,7 +6,8 @@ from stack import HlsLpdaacReconciliationStack
 from stack_it import HlsLpdaacReconciliationStackIT
 
 stack_name = os.environ["HLS_LPDAAC_STACK"]
-notification_email_address = os.environ["HLS_LPDAAC_NOTIFICATION_EMAIL_ADDRESS"]
+# Required, but empty skips subscribing an email address to the response topic
+notification_email_address = os.environ["HLS_LPDAAC_NOTIFICATION_EMAIL_ADDRESS"] or None
 managed_policy_name = os.getenv(
     "HLS_LPDAAC_MANAGED_POLICY_NAME", "mcp-tenantOperator-APIG"
 )

@@ -17,8 +17,8 @@ inputs:
   use_actor_email:
     description: >
       If true, send notifications to the email address of the user who
-      triggered the workflow.  Otherwise, HLS_LPDAAC_NOTIFICATION_EMAIL_ADDRESS
-      must be set in the environment.
+      triggered the workflow (or no one, if a bot triggered it).  Otherwise,
+      HLS_LPDAAC_NOTIFICATION_EMAIL_ADDRESS must be set in the environment.
     default: "false"
 
 runs:
@@ -54,7 +54,13 @@ runs:
       uses: actions/github-script@v9
       with:
         script: |
-          const { id, login } = ${{ toJson(github.event.sender) }};
+          const { id, login, type } = ${{ toJson(github.event.sender) }};
+
+          // Bots cannot confirm an email subscription, so subscribe no one
+          if (type === "Bot") {
+            return "";
+          }
+
           const { email } = (await github.rest.users.getByUsername({
             username: "${{ github.event.sender.login }}"
           })).data;

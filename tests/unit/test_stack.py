@@ -17,8 +17,7 @@ def make_template(**kwargs: Any) -> Template:
         lpdaac_request_topic_arn="arn:aws:sns:us-west-2:123456789012:request",
         lpdaac_response_topic_arn="arn:aws:sns:us-west-2:123456789012:response",
         lpdaac_reconciliation_reports_bucket="reports-bucket",
-        notification_email_address="nobody@example.com",
-        **kwargs,
+        **{"notification_email_address": "nobody@example.com", **kwargs},
     )
 
     return Template.from_stack(stack)
@@ -74,3 +73,17 @@ def test_parse_paused(value: str, expected: bool) -> None:
 def test_parse_paused_rejects_unknown_value(value: str) -> None:
     with pytest.raises(ValueError, match="HLS_LPDAAC_PAUSED"):
         parse_paused(value)
+
+
+def test_notification_email_subscription() -> None:
+    make_template().resource_properties_count_is(
+        "AWS::SNS::Subscription",
+        {"Protocol": "email", "Endpoint": "nobody@example.com"},
+        1,
+    )
+
+
+def test_notification_email_subscription_skipped_when_none() -> None:
+    make_template(notification_email_address=None).resource_properties_count_is(
+        "AWS::SNS::Subscription", {"Protocol": "email"}, 0
+    )
