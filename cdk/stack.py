@@ -41,7 +41,7 @@ class HlsLpdaacReconciliationStack(Stack):
         lpdaac_request_topic_arn: str,
         lpdaac_response_topic_arn: str,
         lpdaac_reconciliation_reports_bucket: str,
-        notification_email_address: str,
+        notification_email_address: str | None,
         report_extension: str = ".rpt",
         managed_policy_name: str | None = None,
         paused: bool = False,
@@ -209,11 +209,13 @@ class HlsLpdaacReconciliationStack(Stack):
         lpdaac_response_lambda.add_event_source(
             sources.SnsEventSource(lpdaac_response_topic)
         )
-        lpdaac_response_topic.add_subscription(
-            subs.EmailSubscription(
-                notification_email_address  # pyright: ignore[reportArgumentType]
+        # No address means no one is notified (e.g., bot-triggered test runs)
+        if notification_email_address is not None:
+            lpdaac_response_topic.add_subscription(
+                subs.EmailSubscription(
+                    notification_email_address  # pyright: ignore[reportArgumentType]
+                )
             )
-        )
 
         # Allow lambda function to access buckets
         s3.Bucket.from_bucket_name(

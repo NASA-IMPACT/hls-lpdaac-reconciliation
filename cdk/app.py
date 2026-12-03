@@ -13,7 +13,8 @@ forward_bucket = os.environ["HLS_LPDAAC_FORWARD_BUCKET"]
 historical_bucket = os.environ["HLS_LPDAAC_HISTORICAL_BUCKET"]
 request_topic_arn = os.environ["HLS_LPDAAC_REQUEST_TOPIC_ARN"]
 response_topic_arn = os.environ["HLS_LPDAAC_RESPONSE_TOPIC_ARN"]
-notification_email_address = os.environ["HLS_LPDAAC_NOTIFICATION_EMAIL_ADDRESS"]
+# Required, but empty skips subscribing an email address to the response topic
+notification_email_address = os.environ["HLS_LPDAAC_NOTIFICATION_EMAIL_ADDRESS"] or None
 managed_policy_name = os.getenv(
     "HLS_LPDAAC_MANAGED_POLICY_NAME", "mcp-tenantOperator-APIG"
 )
