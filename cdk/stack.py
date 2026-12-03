@@ -9,8 +9,23 @@ from aws_cdk import aws_logs as logs
 from aws_cdk import aws_s3 as s3
 from aws_cdk import aws_s3_notifications as s3n
 from aws_cdk import aws_sns as sns
+from aws_cdk import aws_sqs as sqs
 from aws_cdk import aws_sns_subscriptions as subs
 from constructs import Construct
+
+
+def parse_paused(value: str) -> bool:
+    """Parse the value of HLS_LPDAAC_PAUSED, rejecting unrecognized values."""
+
+    normalized = value.strip().lower()
+
+    if normalized in ("true", "1", "yes"):
+        return True
+    if normalized in ("", "false", "0", "no"):
+        return False
+
+    msg = f"Invalid HLS_LPDAAC_PAUSED value {value!r}: use 'true' or 'false'"
+    raise ValueError(msg)
 
 
 class HlsLpdaacReconciliationStack(Stack):
@@ -29,6 +44,7 @@ class HlsLpdaacReconciliationStack(Stack):
         notification_email_address: str,
         report_extension: str = ".rpt",
         managed_policy_name: str | None = None,
+        paused: bool = False,
         **kwargs: Any,
     ) -> None:
         super().__init__(scope, construct_id, **kwargs)
@@ -107,8 +123,34 @@ class HlsLpdaacReconciliationStack(Stack):
         lpdaac_request_topic = sns.Topic.from_topic_arn(
             self, "LpdaacRequestTopic", topic_arn=lpdaac_request_topic_arn
         )
-        # Lambda function that publishes message to LPDAAC topic when a new inventory
-        # report is created in the inventory reports bucket.
+        # Queue of new inventory report notifications. While the event source mapping
+        # is disabled (paused), notifications accumulate here and are sent to LPDAAC
+        # once it is re-enabled.
+        request_timeout = Duration.minutes(1)
+        self.request_dead_letter_queue = sqs.Queue(
+            self,
+            "ReconciliationRequestDLQ",
+            retention_period=Duration.days(14),
+            encryption=sqs.QueueEncryption.SQS_MANAGED,
+            enforce_ssl=True,
+        )
+        # A visibility timeout below the function timeout would redeliver a message
+        # while the first invocation is still processing it.
+        self.request_queue = sqs.Queue(
+            self,
+            "ReconciliationRequestQueue",
+            retention_period=Duration.days(14),
+            encryption=sqs.QueueEncryption.SQS_MANAGED,
+            enforce_ssl=True,
+            visibility_timeout=Duration.seconds(6 * request_timeout.to_seconds()),
+            dead_letter_queue=sqs.DeadLetterQueue(
+                max_receive_count=3,
+                queue=self.request_dead_letter_queue,
+            ),
+        )
+
+        # Lambda function that publishes message to LPDAAC topic for each new
+        # inventory report notification in the queue.
         lpdaac_request_lambda = lambda_.Function(
             self,
             "ReconciliationRequestHandler",
@@ -117,17 +159,25 @@ class HlsLpdaacReconciliationStack(Stack):
             handler="hls_lpdaac_reconciliation/request/index.handler",
             runtime=lambda_.Runtime.PYTHON_3_12,
             memory_size=128,
-            timeout=Duration.minutes(15),
+            timeout=request_timeout,
             environment={
                 "LPDAAC_REQUEST_TOPIC_ARN": lpdaac_request_topic_arn,
             },
         )
-        # Notify lambda function when new inventory report is created.
+        # Queue notification when new inventory report is created.
         inventory_reports_bucket.add_object_created_notification(
-            s3n.LambdaDestination(
-                lpdaac_request_lambda  # pyright: ignore[reportArgumentType]
+            s3n.SqsDestination(
+                self.request_queue  # pyright: ignore[reportArgumentType]
             ),
             s3.NotificationKeyFilter(suffix=".rpt"),
+        )
+        lpdaac_request_lambda.add_event_source(
+            sources.SqsEventSource(
+                self.request_queue,
+                batch_size=10,
+                report_batch_item_failures=True,
+                enabled=not paused,
+            )
         )
         # Allow lambda function to publish message of new inventory report to the topic.
         lpdaac_request_topic.grant_publish(lpdaac_request_lambda)

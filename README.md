@@ -123,3 +123,71 @@ where:
   workflow logs, but the function will not be executed.  If not specified, this
   defaults to `false`, meaning that the function will be invoked with an
   invocation type of `Event`.
+
+## Pausing Reconciliation Requests to LP DAAC
+
+LP DAAC may occasionally ask us to pause sending reconciliation requests (for
+example, during a maintenance window).  Pausing stops only the sending of
+requests: inventory reports continue to be generated daily.
+
+When an inventory report (`.rpt`) is written, an S3 notification is delivered
+to a queue owned by this stack, which the request Lambda function consumes
+through an SQS event source mapping.  While the mapping is disabled,
+notifications accumulate in the queue and are sent to LP DAAC once it is
+re-enabled.  The queue retains messages for 14 days, so reports generated more
+than 14 days before resuming are dropped and must be resent manually.  Messages
+that fail 3 times are moved to a dead-letter queue.
+
+The `HLS_LPDAAC_PAUSED` variable of the GitHub environment (`dev` or `prod`)
+is the single source of truth for whether requests are paused.  Every deploy,
+manual or automatic, reads it, so a merge to `main` or a published release
+during a pause keeps requests paused.
+
+`HLS_LPDAAC_PAUSED` must be `true` or `false` (`1`/`0` and `yes`/`no` are also
+accepted); any other value fails the deploy.
+
+To pause, set the variable on the affected environment and redeploy.  A manual
+deploy to `prod` must run from a release tag, so that it redeploys the latest
+release:
+
+```plain
+gh variable set HLS_LPDAAC_PAUSED --env prod --body true
+gh workflow run main.yml --ref "$(gh release view --json tagName -q .tagName)" -f environment=prod
+```
+
+Resume only after LP DAAC has caught up on the granule notifications held back
+during the pause.  An LP DAAC outage usually also pauses
+[hls-lpdaac](https://github.com/NASA-IMPACT/hls-lpdaac), which queues granule
+notifications the same way.  If reconciliation requests are sent before LP DAAC
+has ingested that backlog, LP DAAC reports the not-yet-ingested granules as
+discrepancies, and the response handler triggers a duplicate notification for
+each of them.  Resume in this order:
+
+1. Resume hls-lpdaac (both the forward and historical stacks).
+2. Wait until the hls-lpdaac notification queues are empty, i.e., both
+   `ApproximateNumberOfMessages` and `ApproximateNumberOfMessagesNotVisible`
+   are `0`:
+
+   ```plain
+   aws sqs get-queue-attributes \
+       --queue-url <hls-lpdaac notification queue URL> \
+       --attribute-names ApproximateNumberOfMessages ApproximateNumberOfMessagesNotVisible
+   ```
+
+   An empty queue means the notifications were delivered, not ingested, so
+   allow time for LP DAAC to finish ingesting them before the next step.
+
+3. Resume reconciliation requests (below).
+
+To resume, set it back to `false` (or delete it) and redeploy:
+
+```plain
+gh variable set HLS_LPDAAC_PAUSED --env prod --body false
+gh workflow run main.yml --ref "$(gh release view --json tagName -q .tagName)" -f environment=prod
+```
+
+For `dev`, use `--env dev` and `-f environment=dev`, which deploys `main`.
+
+The deploy workflow's run summary reports whether requests are paused.  Do not
+enable or disable the event source mapping in the AWS console, because the
+deployed stack would no longer match `HLS_LPDAAC_PAUSED`.

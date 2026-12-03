@@ -2,6 +2,14 @@ name: Test and Deploy Stack
 
 on:
   workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to deploy
+        required: true
+        type: choice
+        options:
+          - dev
+          - prod
   release:
     types:
       - published
@@ -82,6 +90,12 @@ jobs:
       && needs.dependabot-metadata.outputs.dependency-type != 'direct:development'
     runs-on: ubuntu-latest
     environment: dev
+    # Runs for the same commit share a stack name, so runs for a pull request
+    # must not overlap. Queue rather than cancel: a cancelled run skips its
+    # destroy step and leaves its stack behind.
+    concurrency:
+      group: integration-tests-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
     steps:
       - name: Checkout sources
         uses: actions/checkout@v7
@@ -127,10 +141,15 @@ jobs:
         run: make destroy-it
 
   deploy-dev:
-    # Deploy to Dev only on push (merge) to main
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Deploy to Dev on push (merge) to main, or on manual dispatch
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')
+      || (github.event_name == 'workflow_dispatch' && inputs.environment == 'dev')
     runs-on: ubuntu-latest
     environment: dev
+    concurrency:
+      group: deploy-dev
+      cancel-in-progress: false
     steps:
       - name: Checkout sources
         uses: actions/checkout@v7
@@ -151,6 +170,10 @@ jobs:
                   else:
                       # Standard format for single lines
                       print(f"{name}={value}", file=env_file)
+
+      - name: Report whether reconciliation requests are paused
+        run: |
+          echo "Reconciliation requests paused: ${HLS_LPDAAC_PAUSED:-false}" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Deploy dev stack
         uses: ./.github/actions/deploy
@@ -161,10 +184,19 @@ jobs:
           command: make deploy
 
   deploy-prod:
-    # Deploy to Prod only on publishing a release (tag)
-    if: github.event_name == 'release'
+    # Deploy to Prod on publishing a release (tag), or on manual dispatch of a tag
+    if: >-
+      github.event_name == 'release'
+      || (
+        github.event_name == 'workflow_dispatch'
+        && inputs.environment == 'prod'
+        && startsWith(github.ref, 'refs/tags/')
+      )
     runs-on: ubuntu-latest
     environment: prod
+    concurrency:
+      group: deploy-prod
+      cancel-in-progress: false
     steps:
       - name: Checkout sources
         uses: actions/checkout@v7
@@ -185,6 +217,10 @@ jobs:
                   else:
                       # Standard format for single lines
                       print(f"{name}={value}", file=env_file)
+
+      - name: Report whether reconciliation requests are paused
+        run: |
+          echo "Reconciliation requests paused: ${HLS_LPDAAC_PAUSED:-false}" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Deploy production stack
         uses: ./.github/actions/deploy

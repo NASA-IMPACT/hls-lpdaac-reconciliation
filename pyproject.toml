@@ -53,6 +53,7 @@ addopts = [
 ]
 doctest_optionflags = ["ELLIPSIS", "NORMALIZE_WHITESPACE", "NUMBER"]
 testpaths = ["tests/unit"]
+pythonpath = ["cdk"]
 filterwarnings =  [
     # See https://docs.python.org/3/library/warnings.html#the-warnings-filter
     # action:[message regex]:[category]:[module]:[lineno]
