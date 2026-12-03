@@ -138,6 +138,17 @@ def notification_trigger_key(granule_id: str) -> str:
     )
 
 
+def twin_notification_trigger_key(granule_id: str) -> str:
+    """Returns the key for the S3 notification trigger object of a granule's twin.
+
+    A twin manifest, when present, supersedes the granule's regular manifest, so
+    it is the one that must be delivered.
+    """
+    directory, _, filename = notification_trigger_key(granule_id).rpartition("/")
+
+    return f"{directory}/twin/{filename}"
+
+
 def summarize_report(
     processed_report: Mapping[str, Mapping[Status, Sequence[str]]],
 ) -> Mapping[str, Mapping[Status, int]]:
