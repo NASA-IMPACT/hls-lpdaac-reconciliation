@@ -90,6 +90,12 @@ jobs:
       && needs.dependabot-metadata.outputs.dependency-type != 'direct:development'
     runs-on: ubuntu-latest
     environment: dev
+    # Runs for the same commit share a stack name, so runs for a pull request
+    # must not overlap. Queue rather than cancel: a cancelled run skips its
+    # destroy step and leaves its stack behind.
+    concurrency:
+      group: integration-tests-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
     steps:
       - name: Checkout sources
         uses: actions/checkout@v7
@@ -141,6 +147,9 @@ jobs:
       || (github.event_name == 'workflow_dispatch' && inputs.environment == 'dev')
     runs-on: ubuntu-latest
     environment: dev
+    concurrency:
+      group: deploy-dev
+      cancel-in-progress: false
     steps:
       - name: Checkout sources
         uses: actions/checkout@v7
@@ -185,6 +194,9 @@ jobs:
       )
     runs-on: ubuntu-latest
     environment: prod
+    concurrency:
+      group: deploy-prod
+      cancel-in-progress: false
     steps:
       - name: Checkout sources
         uses: actions/checkout@v7
