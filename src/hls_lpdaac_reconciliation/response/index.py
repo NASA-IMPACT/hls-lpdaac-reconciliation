@@ -18,6 +18,7 @@ from hls_lpdaac_reconciliation.response import (
     group_granule_ids,
     notification_trigger_key,
     summarize_report,
+    twin_notification_trigger_key,
 )
 
 
@@ -242,6 +243,10 @@ def process_granule(*, granule_id: str, data_bucket_name: str) -> Status:
     "trigger" file, which causes a message to be sent to LPDAAC for ingestion
     of the granule that the trigger file belongs to.
 
+    When the granule has a twin trigger file, only the twin is touched, because
+    it supersedes the regular trigger file and touching the regular one would
+    deliver a manifest LPDAAC must not ingest over the twin's.
+
     Parameters
     ----------
     granule_id:
@@ -256,14 +261,18 @@ def process_granule(*, granule_id: str, data_bucket_name: str) -> Status:
         in the specified data bucket (and touched, to trigger re-ingestion),
         otherwise `Status.MISSING` (indicating HLS reprocessing is required)
     """
-    if s3_object_exists(data_bucket_name, key := notification_trigger_key(granule_id)):
-        s3_client.copy_object(
-            Bucket=data_bucket_name,
-            Key=key,
-            CopySource=f"{data_bucket_name}/{key}",
-            MetadataDirective="REPLACE",
-        )
-        return Status.TRIGGERED
+    for key in (
+        twin_notification_trigger_key(granule_id),
+        notification_trigger_key(granule_id),
+    ):
+        if s3_object_exists(data_bucket_name, key):
+            s3_client.copy_object(
+                Bucket=data_bucket_name,
+                Key=key,
+                CopySource=f"{data_bucket_name}/{key}",
+                MetadataDirective="REPLACE",
+            )
+            return Status.TRIGGERED
 
     return Status.MISSING
 
