@@ -96,6 +96,56 @@ automatically use your public GitHub email address as the value of the
 need to set this variable in the GitHub repository's `dev` environment.  It is
 set only in the `prod` environment.
 
+## Inventory Report Format
+
+An inventory report (`.rpt` file) lists every HLS file whose S3 last modified
+date falls on a single day, for a single HLS product.  It is generated daily
+from the S3 inventory of the HLS forward bucket and written to:
+
+```plain
+s3://<inventory reports bucket>/reconciliation_reports/YYYYDDD/HLS_reconcile_YYYYDDD_<PRODUCT>_<VERSION>.rpt
+```
+
+where:
+- `YYYYDDD` is the year and day of year of the last modified date
+- `<PRODUCT>` is one of `L30`, `L30_VI`, `S30`, or `S30_VI`
+- `<VERSION>` is the HLS product version (e.g., `2.0`).
+
+For example, `HLS_reconcile_2026336_S30_VI_2.0.rpt` covers `HLSS30_VI` files
+last modified on 2026-12-02.  LP DAAC requires only that the name end in `.rpt`.
+The rest of the name is for our own bookkeeping.  No report is written for a
+product with no files on that day.
+
+The file is a CSV file with no header row and CRLF line endings.  Each row
+describes one file and has these columns, in order:
+
+| Column          | Description                                                | Example                                         |
+| --------------- | ---------------------------------------------------------- | ----------------------------------------------- |
+| `short_name`    | `HLS` followed by the product                              | `HLSS30_VI`                                     |
+| `version`       | Product version, without the `v` prefix                    | `2.0`                                           |
+| `filename`      | Basename of the file, including its extension              | `HLS-VI.S30.T01KAU.2026334T220921.v2.0.EVI.tif` |
+| `size`          | File size in bytes                                         | `282708`                                        |
+| `last_modified` | S3 last modified time (UTC), as `YYYY-MM-DDTHH:mm:ss.SSSZ` | `2026-12-02T00:23:51.000Z`                      |
+| `checksum`      | Always `NA`                                                | `NA`                                            |
+
+For example:
+
+```plain
+HLSS30_VI,2.0,HLS-VI.S30.T01KAU.2026334T220921.v2.0.EVI.tif,282708,2026-12-02T00:23:51.000Z,NA
+HLSS30_VI,2.0,HLS-VI.S30.T01KAU.2026334T220921.v2.0.MSAVI.tif,279190,2026-12-02T00:23:52.000Z,NA
+HLSS30_VI,2.0,HLS-VI.S30.T01KAU.2026334T220921.v2.0.cmr.xml,9645,2026-12-02T00:23:51.000Z,NA
+HLSS30_VI,2.0,HLS-VI.S30.T01KAU.2026334T220921.v2.0.jpg,22463,2026-12-02T00:23:52.000Z,NA
+HLSS30_VI,2.0,HLS-VI.S30.T01KAU.2026334T220921.v2.0_stac.json,4523,2026-12-02T00:23:52.000Z,NA
+```
+
+Only files under `<PRODUCT>/data/` ending in `.tif`, `.jpg`, `.xml`, or
+`stac.json` are included.  Rows are sorted by S3 key, so all files of a granule
+are adjacent, as LP DAAC expects.
+
+Once a report is written, the request Lambda function publishes its S3 URI to
+LP DAAC's SNS topic as `{"report": {"uri": "s3://..."}}` (see
+[Pausing Reconciliation Requests to LP DAAC](#pausing-reconciliation-requests-to-lp-daac)).
+
 ## Manually Generating an Inventory Report
 
 Although inventory reports are generated automatically, there may be a need to
