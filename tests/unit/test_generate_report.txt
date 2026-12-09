@@ -60,3 +60,30 @@ Test `to_csv`:
       'size': '1234',
       'last_modified': '2025-07-18T18:06:42.123Z',
       'checksum': 'NA'}]
+
+Test `product_key_pattern`:
+
+    >>> import re
+    >>> from hls_lpdaac_reconciliation.generate_report import product_key_pattern
+    >>> from hls_lpdaac_reconciliation.generate_report.index import _DEFAULT_PRODUCT_PREFIXES
+
+    >>> _DEFAULT_PRODUCT_PREFIXES
+    ('S30', 'L30', 'M30', 'S30_VI', 'L30_VI')
+
+    >>> pattern = product_key_pattern(_DEFAULT_PRODUCT_PREFIXES)
+    >>> m30 = ("M30/data/2026334/HLS.M30.T07KFS.2026334T193849.v2.0/"
+    ...        "HLS.M30.T07KFS.2026334T193849.v2.0.B01.tif")
+    >>> bool(re.match(pattern, m30))
+    True
+    >>> bool(re.match(pattern, m30.replace(".B01.tif", ".json")))
+    False
+    >>> bool(re.match(pattern, "M30_VI/data/2026334/x/x.v2.0.EVI.tif"))
+    False
+    >>> bool(re.match(pattern, "XM30/data/2026334/x/x.v2.0.B01.tif"))
+    False
+
+    >>> only_m30 = product_key_pattern(["M30"])
+    >>> bool(re.match(only_m30, m30))
+    True
+    >>> bool(re.match(only_m30, "S30/data/2026334/x/x.v2.0.B01.tif"))
+    False

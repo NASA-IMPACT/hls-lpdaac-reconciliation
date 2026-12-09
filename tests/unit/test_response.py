@@ -114,3 +114,13 @@ def test_process_granule_touches_plain_without_twin(s3_bucket: Bucket) -> None:
 
 def test_process_granule_missing_without_either(s3_bucket: Bucket) -> None:
     assert _touched_keys(s3_bucket, GRANULE_ID) == []
+
+
+M30_GRANULE_ID = "HLS.M30.T07KFS.2026334T193849.v2.0"
+
+
+def test_process_granule_touches_m30(s3_bucket: Bucket) -> None:
+    s3_bucket.put_object(Key=notification_trigger_key(M30_GRANULE_ID), Body=b"{}")
+    assert _touched_keys(s3_bucket, M30_GRANULE_ID) == [
+        notification_trigger_key(M30_GRANULE_ID)
+    ]

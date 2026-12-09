@@ -23,7 +23,7 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
     if "report_uri" in metafunc.fixturenames:
         metafunc.parametrize(
             "report_uri",
-            ["L30", "L30_VI", "S30", "S30_VI"],
+            ["L30", "L30_VI", "M30", "S30", "S30_VI"],
             indirect=True,
             scope="session",
         )
@@ -55,8 +55,13 @@ def consume_messages(
 
 @pytest.fixture(scope="session")
 def hls_bucket_listing(hls_bucket: str) -> Sequence[object]:
-    product_ids = ["HLS", "HLS-VI"]
-    satellite_ids = ["L30", "S30"]
+    product_satellite_ids = [
+        ("HLS", "L30"),
+        ("HLS", "S30"),
+        ("HLS", "M30"),
+        ("HLS-VI", "L30"),
+        ("HLS-VI", "S30"),
+    ]
     file_extensions = [
         ".EVI.tif",
         ".NBR.tif",
@@ -68,8 +73,8 @@ def hls_bucket_listing(hls_bucket: str) -> Sequence[object]:
     last_modified_date = dt.datetime.now(dt.UTC) - dt.timedelta(days=2)
     records = []
 
-    for i, product_id, satellite_id, file_extension in product(
-        range(100), product_ids, satellite_ids, file_extensions
+    for i, (product_id, satellite_id), file_extension in product(
+        range(100), product_satellite_ids, file_extensions
     ):
         granule_id = (
             f"{product_id}.{satellite_id}.{last_modified_date:%Y%jT%H%M%S}_{i:03d}.v2.0"
@@ -160,10 +165,10 @@ def report_uris(
     sqs: SQSClient,
     lpdaac_request_queue_url: str,
 ) -> Sequence[str]:
-    # We expect 1 for each of our 4 products (L30, L30_VI, S30, S30_VI).  The
+    # We expect 1 for each of our 5 products (L30, L30_VI, M30, S30, S30_VI).  The
     # timeout is generous because the report generator's Athena query alone can
     # take 30+ seconds.
-    n_expected = 4
+    n_expected = 5
     messages = consume_messages(
         sqs, lpdaac_request_queue_url, timeout=dt.timedelta(minutes=3)
     )

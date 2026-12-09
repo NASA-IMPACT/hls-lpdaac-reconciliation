@@ -43,6 +43,8 @@ Test notification_trigger_key:
     'S30/data/2024237/HLS.S30.T15XWH.2024237T194859.v2.0/HLS.S30.T15XWH.2024237T194859.v2.0.json'
     >>> notification_trigger_key("HLS-VI.L30.T50WPA.2025083T034714.v2.0")
     'L30_VI/data/2025083/HLS-VI.L30.T50WPA.2025083T034714.v2.0/HLS-VI.L30.T50WPA.2025083T034714.v2.0.json'
+    >>> notification_trigger_key("HLS.M30.T07KFS.2026334T193849.v2.0")
+    'M30/data/2026334/HLS.M30.T07KFS.2026334T193849.v2.0/HLS.M30.T07KFS.2026334T193849.v2.0.json'
 
 Test twin_notification_trigger_key:
 

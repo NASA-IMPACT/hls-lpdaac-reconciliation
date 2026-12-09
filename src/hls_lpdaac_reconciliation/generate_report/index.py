@@ -17,9 +17,20 @@ if TYPE_CHECKING:  # pragma: no cover
     from mypy_boto3_athena.type_defs import RowTypeDef
     from mypy_boto3_s3.client import S3Client
 
-from hls_lpdaac_reconciliation.generate_report import as_records, parse_date, to_csv
+from hls_lpdaac_reconciliation.generate_report import (
+    as_records,
+    parse_date,
+    product_key_pattern,
+    to_csv,
+)
 
-_DEFAULT_PRODUCT_PREFIXES: Final[Sequence[str]] = ("S30", "L30", "S30_VI", "L30_VI")
+_DEFAULT_PRODUCT_PREFIXES: Final[Sequence[str]] = (
+    "S30",
+    "L30",
+    "M30",
+    "S30_VI",
+    "L30_VI",
+)
 
 
 def fetch_rows(athena: AthenaClient, query_id: str) -> Iterator[RowTypeDef]:
@@ -141,19 +152,19 @@ def generate_report(
     report_output_url_format
         Format string for the S3 URL where each reconciliation report will be
         written, with a placeholder for `product` (to be replaced with `"L30"`,
-        `"L30_VI"`, `"S30"`, or `"S30_VI"`)
+        `"L30_VI"`, `"M30"`, `"S30"`, or `"S30_VI"`)
     query_output_prefix
         S3 prefix for the Athena query results
     product_prefixes
         Optionally, provide a list of the HLS product S3 prefixes that will be
         included in the report. This option exists to support generating reports for
         subsets of products (e.g., just the HLS-VI). If None is provided, all product
-        prefixes will be included ("S30", "L30", "S30_VI", "L30_VI").
+        prefixes will be included ("S30", "L30", "M30", "S30_VI", "L30_VI").
     """
     print(f"Generating report for {start_date} to {end_date}")
 
     product_prefixes = product_prefixes or _DEFAULT_PRODUCT_PREFIXES
-    key_pattern = rf"^({'|'.join(product_prefixes)})/data/.*(tif|jpg|xml|stac\.json)$"
+    key_pattern = product_key_pattern(product_prefixes)
     sql = rf"""
     SELECT
         -- short_name is the concatenation of "HLS" and the first component of the key.
@@ -223,7 +234,7 @@ def handler(event: dict[str, Any], _context: object) -> None:
 
     ```json
     {
-        "product_prefixes": ["S30", "L30", "S30_VI", "L30_VI"]
+        "product_prefixes": ["S30", "L30", "M30", "S30_VI", "L30_VI"]
     }
     ```
 
