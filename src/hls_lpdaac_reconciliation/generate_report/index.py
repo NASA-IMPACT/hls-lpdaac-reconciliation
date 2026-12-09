@@ -152,7 +152,7 @@ def generate_report(
     report_output_url_format
         Format string for the S3 URL where each reconciliation report will be
         written, with a placeholder for `product` (to be replaced with `"L30"`,
-        `"L30_VI"`, `"S30"`, or `"S30_VI"`)
+        `"L30_VI"`, `"M30"`, `"S30"`, or `"S30_VI"`)
     query_output_prefix
         S3 prefix for the Athena query results
     product_prefixes
