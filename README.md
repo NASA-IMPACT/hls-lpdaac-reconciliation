@@ -108,7 +108,7 @@ s3://<inventory reports bucket>/reconciliation_reports/YYYYDDD/HLS_reconcile_YYY
 
 where:
 - `YYYYDDD` is the year and day of year of the last modified date
-- `<PRODUCT>` is one of `L30`, `L30_VI`, `S30`, or `S30_VI`
+- `<PRODUCT>` is one of `L30`, `L30_VI`, `M30`, `S30`, or `S30_VI`
 - `<VERSION>` is the HLS product version (e.g., `2.0`).
 
 For example, `HLS_reconcile_2026336_S30_VI_2.0.rpt` covers `HLSS30_VI` files
@@ -166,7 +166,7 @@ where:
   `YYYY-MM-DD` or as `YYYYDDD` (no dash), where `DDD` is the day of year.  If
   not specified, this defaults to 2 days prior to the current date.
 - `PRODUCTS` is a comma-separated list of products to generate reports for,
-  defaulting to all products (L30,L30_VI,S30,S30_VI), if not specified.
+  defaulting to all products (L30,L30_VI,M30,S30,S30_VI), if not specified.
 - `DRY_RUN` must be either `true` or `false`.  If `true`, the Lambda function
   that generates reports will be invoked with an invocation type of `DryRun`
   rather than `Event`, meaning that the command will be visible in the GitHub
