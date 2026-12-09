@@ -21,6 +21,21 @@ REPORT_FIELD_NAMES: Sequence[str] = (
 )
 
 
+def product_key_pattern(product_prefixes: Sequence[str]) -> str:
+    """Regex matching S3 keys of reportable files for the given product prefixes.
+
+    Examples
+    --------
+    >>> import re
+    >>> pattern = product_key_pattern(["L30", "M30"])
+    >>> bool(re.match(pattern, "M30/data/2026334/g/g.v2.0.B01.tif"))
+    True
+    >>> bool(re.match(pattern, "S30/data/2026334/g/g.v2.0.B01.tif"))
+    False
+    """
+    return rf"^({'|'.join(product_prefixes)})/data/.*(tif|jpg|xml|stac\.json)$"
+
+
 def parse_date(date_str: str) -> dt.date:
     """Parse string formatted as an ISO date or as year+doy (%Y%j) into a date.
 
