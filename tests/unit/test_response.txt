@@ -1,24 +1,18 @@
-Test extract_report_location:
+Test report_location:
 
-    >>> from hls_lpdaac_reconciliation.response import extract_report_location
-    >>> message = '''
-    ... {'HLSL30___2.0': '...', 'HLSS30___2.0': '...'}
-    ...
-    ... Discrepencies found comparing the report at ... with our database. Report
-    ... available at lp-prod-reconciliation/reports/HLS_reconcile_2024239_2.0.json.
-    ...
-    ... Retrieve via command line with:
-    ... "aws s3 cp s3://lp-prod-reconciliation/reports/HLS_reconcile_2024239_2.0.json ."
-    ... or download from the AWS S3 console.
-    ... '''
+    >>> from pathlib import Path
+    >>> from hls_lpdaac_reconciliation.response import report_location
+    >>> message = (Path("tests") / "fixtures" / "message-discrepancies.json").read_text()
 
-    >>> extract_report_location(message)
-    ('lp-prod-reconciliation', 'reports/HLS_reconcile_2024239_2.0.json')
+    >>> report_location(message)
+    ('cnsld-cumulus-prod4-reconciliation', 'reports/HLS_reconcile_2026347_S30_2.0.json')
 
-    >>> extract_report_location("")
+    >>> report_location('{"status": "Ok", "output_report": "", "reconciliation_bucket": "b"}')
+
+    >>> report_location('{"status": "bogus"}')
     Traceback (most recent call last):
       ...
-    ValueError: Cannot determine report location from message: ''
+    ValueError: Unknown reconciliation status: 'bogus'
 
 Test granule_id_for_file:
 
@@ -57,28 +51,28 @@ Test twin_notification_trigger_key:
 Test group_granule_ids:
 
     >>> from hls_lpdaac_reconciliation.response import group_granule_ids
+
+Only "missing", "failed", and "cksum_err" files count.  Other statuses (e.g.
+"running", "queued") mean the granule needs no retrigger:
+
     >>> report = [
     ...     {
     ...         "HLSL30___2.0": {
     ...             "sent": 12345,
     ...             "failed": 123,
     ...             "report": {
-    ...                 "HLS.L30.ABC.v2.0.B01.tif": {
-    ...                 },
-    ...                 "HLS.L30.ABC.v2.0.B02.tif": {
-    ...                 },
-    ...                 "HLS.L30.XYZ.v2.0.B01.tif": {
-    ...                 },
+    ...                 "HLS.L30.ABC.v2.0.B01.tif": {"status": "missing"},
+    ...                 "HLS.L30.ABC.v2.0.B02.tif": {"status": "failed"},
+    ...                 "HLS.L30.XYZ.v2.0.B01.tif": {"status": "failed"},
+    ...                 "HLS.L30.RUN.v2.0.B01.tif": {"status": "running"},
     ...             }
     ...         },
     ...         "HLSS30___2.0": {
     ...             "sent": 12345,
     ...             "failed": 123,
     ...             "report": {
-    ...                 "HLS.S30.ABC.v2.0.B01.tif": {
-    ...                 },
-    ...                 "HLS.S30.ABC.v2.0.B02.tif": {
-    ...                 }
+    ...                 "HLS.S30.ABC.v2.0.B01.tif": {"status": "queued"},
+    ...                 "HLS.S30.ABC.v2.0.B02.tif": {"status": "cksum_err"},
     ...             }
     ...         },
     ...         "HLSS30_VI___2.0": {"sent": 12345, "failed": 0, "report": {}}
@@ -86,5 +80,5 @@ Test group_granule_ids:
     ... ]
     >>> group_granule_ids(report)
     {'HLSL30___2.0': (3, ('HLS.L30.ABC.v2.0', 'HLS.L30.XYZ.v2.0')),
-     'HLSS30___2.0': (2, ('HLS.S30.ABC.v2.0',)),
+     'HLSS30___2.0': (1, ('HLS.S30.ABC.v2.0',)),
      'HLSS30_VI___2.0': (0, ())}

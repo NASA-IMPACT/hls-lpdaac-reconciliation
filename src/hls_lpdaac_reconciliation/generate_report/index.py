@@ -173,6 +173,10 @@ def generate_report(
         -- of the key).  For example, "HLSL30_VI" for key "L30_VI/data/2025067/...".
         {short_name_sql()} AS short_name,
         regexp_extract(key, 'v([0-9]+(?:\.[0-9]+)*)', 1) AS version,
+        -- Same rule as granule_id_for_file on the response side: the filename
+        -- through the version number.  Twin manifests live under <granule_id>/twin/,
+        -- so the key's parent directory is not always the granule ID.
+        regexp_extract(key, '([^/]+\.v[0-9](?:\.[0-9])*)[^/]*$', 1) AS granule_id,
         regexp_extract(key, '[^/]+$') AS filename,
         size,
         -- Use format_datetime, which allows us to include 3 decimal places for seconds

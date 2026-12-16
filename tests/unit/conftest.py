@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 from typing import Iterator
@@ -101,10 +102,10 @@ def s3_historical_reconciliation_report(s3_report_bucket: Bucket) -> Object:
 
 
 @pytest.fixture
-def sns_event_no_discrepancies() -> SNSEvent:
+def sns_event_no_discrepancies(s3_report_bucket: Bucket) -> SNSEvent:
     return make_sns_event(
-        subject="Rec-Report HLS lp-prod HLS_reconcile_2024239_2.0.rpt Ok",
-        message="Test message",
+        subject="Rec-Report HLS cnsld-cumulus-prod4 HLS_reconcile_2024239_2.0.rpt",
+        message=make_json_message(bucket=s3_report_bucket.name, key="", status="Ok"),
     )
 
 
@@ -112,15 +113,11 @@ def sns_event_no_discrepancies() -> SNSEvent:
 def sns_event_discrepancies(
     s3_report_bucket: Bucket, s3_reconciliation_report: Object
 ) -> SNSEvent:
-    # We don't explicitly use the value of s3_reconciliation_report here, but depending
-    # on it ensures it exists in our test bucket before the SNS event is generated.
-    # However, the S3 key of the report object must match the S3 key given within the
-    # message-discrepancies.txt fixture.
-    message_fixture = Path("tests") / "fixtures" / "message-discrepancies.txt"
-
     return make_sns_event(
-        subject="Rec-Report HLS lp-prod HLS_reconcile_2024239_2.0.rpt",
-        message=message_fixture.read_text().format(bucket=s3_report_bucket.name),
+        subject="Rec-Report HLS cnsld-cumulus-prod4 HLS_reconcile_2024239_2.0.rpt",
+        message=make_json_message(
+            bucket=s3_report_bucket.name, key=s3_reconciliation_report.key
+        ),
     )
 
 
@@ -129,17 +126,14 @@ def sns_event_discrepancies_historical(
     s3_report_bucket: Bucket,
     s3_historical_reconciliation_report: Object,
 ) -> SNSEvent:
-    # We don't explicitly use the value of s3_reconciliation_report here, but depending
-    # on it ensures it exists in our test bucket before the SNS event is generated.
-    # However, the S3 key of the report object must match the S3 key given within the
-    # message-discrepancies-historical.txt fixture.
-    message_fixture = (
-        Path("tests") / "fixtures" / "message-discrepancies-historical.txt"
-    )
-
     return make_sns_event(
-        subject="Rec-Report HLS lp-prod HLS_historical_reconcile_2024239_2.0.rpt",
-        message=message_fixture.read_text().format(bucket=s3_report_bucket.name),
+        subject=(
+            "Rec-Report HLS cnsld-cumulus-prod4 "
+            "HLS_historical_reconcile_2024239_2.0.rpt"
+        ),
+        message=make_json_message(
+            bucket=s3_report_bucket.name, key=s3_historical_reconciliation_report.key
+        ),
     )
 
 
@@ -166,6 +160,15 @@ def s3_event() -> S3Event:
             }
         ]
     }
+
+
+def make_json_message(*, bucket: str, key: str, status: str = "discrepancies") -> str:
+    """Make an LP DAAC JSON response message from the production message fixture."""
+    fixture = Path("tests") / "fixtures" / "message-discrepancies.json"
+    message = json.loads(fixture.read_text())
+    message.update(status=status, reconciliation_bucket=bucket, output_report=key)
+
+    return json.dumps(message)
 
 
 def make_sns_event(*, subject: str, message: str) -> SNSEvent:

@@ -1,0 +1,16 @@
+{
+    "status": "discrepancies",
+    "report_summary": "Discrepencies found comparing the report at cnsld-cumulus-prod4-reconciliation/incoming/reconciliation_reports/2026347/HLS_reconcile_2026347_S30_2.0.rpt with Cumulus database. Report available in AWS S3 console at cnsld-cumulus-prod4-reconciliation/reports/HLS_reconcile_2026347_S30_2.0.json",
+    "output_report": "reports/HLS_reconcile_2026347_S30_2.0.json",
+    "download_command": "aws s3 cp s3://cnsld-cumulus-prod4-reconciliation/reports/HLS_reconcile_2026347_S30_2.0.json ./ --profile <your-profile>",
+    "counts": {
+        "HLSS30___2.0": {
+            "sent": 193557,
+            "failed": 0,
+            "missing": 9217,
+            "other": 0
+        }
+    },
+    "reconciliation_bucket": "cnsld-cumulus-prod4-reconciliation",
+    "input_report": "incoming/reconciliation_reports/2026347/HLS_reconcile_2026347_S30_2.0.rpt"
+}

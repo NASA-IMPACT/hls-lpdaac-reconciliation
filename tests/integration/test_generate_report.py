@@ -208,6 +208,7 @@ def report_df(s3: S3Client, report_uri: str, tmp_path: Path) -> pd.DataFrame:
         names=[
             "short_name",
             "version",
+            "granule_id",
             "filename",
             "size",
             "last_modified",
@@ -254,6 +255,11 @@ def test_inventory_report_generation(
     assert len(report_df) == len(product_inventory_df)
     assert (report_df["version"] == "2.0").all()
     assert (report_df["filename"] == product_inventory_df["filename"]).all()
+    assert (report_df["granule_id"] != "").all()
+    assert all(
+        filename.startswith((f"{granule_id}.", f"{granule_id}_"))
+        for granule_id, filename in zip(report_df["granule_id"], report_df["filename"])
+    )
     assert (report_df["size"] == product_inventory_df["size"]).all()
     # Our output produces time down to only milliseconds (3 decimal places, not 6)
     assert (abs(date_diff) < pd.Timedelta(milliseconds=1)).all()

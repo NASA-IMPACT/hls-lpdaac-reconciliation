@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
@@ -42,9 +43,10 @@ def test_response_handler(
     # Send message to topic about the report in the LPDAAC bucket, which should
     # trigger "response" lambda with the message, causing the lambda to then
     # "touch" the trigger file in the HLS bucket.
-    message_fixture = Path("tests") / "fixtures" / "message-discrepancies.txt"
-    message = message_fixture.read_text().format(bucket=lpdaac_bucket)
-    sns.publish(Message=message, TopicArn=response_topic_arn)
+    message_fixture = Path("tests") / "fixtures" / "message-discrepancies.json"
+    message = json.loads(message_fixture.read_text())
+    message.update(reconciliation_bucket=lpdaac_bucket, output_report=report_key)
+    sns.publish(Message=json.dumps(message), TopicArn=response_topic_arn)
 
     # Count trigger files to make sure no additional trigger files were created.
     listing = s3.list_objects_v2(Bucket=hls_bucket, Prefix="S30/")

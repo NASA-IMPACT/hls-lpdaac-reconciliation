@@ -123,6 +123,7 @@ describes one file and has these columns, in order:
 | --------------- | ---------------------------------------------------------- | ----------------------------------------------- |
 | `short_name`    | Collection short name: `HLS` followed by the product (*)   | `HLSS30_VI`                                     |
 | `version`       | Product version, without the `v` prefix                    | `2.0`                                           |
+| `granule_id`    | Granule ID: the filename through the version number        | `HLS-VI.S30.T01KAU.2026334T220921.v2.0`         |
 | `filename`      | Basename of the file, including its extension              | `HLS-VI.S30.T01KAU.2026334T220921.v2.0.EVI.tif` |
 | `size`          | File size in bytes                                         | `282708`                                        |
 | `last_modified` | S3 last modified time (UTC), as `YYYY-MM-DDTHH:mm:ss.SSSZ` | `2026-12-02T00:23:51.000Z`                      |
@@ -133,11 +134,11 @@ describes one file and has these columns, in order:
 For example:
 
 ```plain
-HLSS30_VI,2.0,HLS-VI.S30.T01KAU.2026334T220921.v2.0.EVI.tif,282708,2026-12-02T00:23:51.000Z,NA
-HLSS30_VI,2.0,HLS-VI.S30.T01KAU.2026334T220921.v2.0.MSAVI.tif,279190,2026-12-02T00:23:52.000Z,NA
-HLSS30_VI,2.0,HLS-VI.S30.T01KAU.2026334T220921.v2.0.cmr.xml,9645,2026-12-02T00:23:51.000Z,NA
-HLSS30_VI,2.0,HLS-VI.S30.T01KAU.2026334T220921.v2.0.jpg,22463,2026-12-02T00:23:52.000Z,NA
-HLSS30_VI,2.0,HLS-VI.S30.T01KAU.2026334T220921.v2.0_stac.json,4523,2026-12-02T00:23:52.000Z,NA
+HLSS30_VI,2.0,HLS-VI.S30.T01KAU.2026334T220921.v2.0,HLS-VI.S30.T01KAU.2026334T220921.v2.0.EVI.tif,282708,2026-12-02T00:23:51.000Z,NA
+HLSS30_VI,2.0,HLS-VI.S30.T01KAU.2026334T220921.v2.0,HLS-VI.S30.T01KAU.2026334T220921.v2.0.MSAVI.tif,279190,2026-12-02T00:23:52.000Z,NA
+HLSS30_VI,2.0,HLS-VI.S30.T01KAU.2026334T220921.v2.0,HLS-VI.S30.T01KAU.2026334T220921.v2.0.cmr.xml,9645,2026-12-02T00:23:51.000Z,NA
+HLSS30_VI,2.0,HLS-VI.S30.T01KAU.2026334T220921.v2.0,HLS-VI.S30.T01KAU.2026334T220921.v2.0.jpg,22463,2026-12-02T00:23:52.000Z,NA
+HLSS30_VI,2.0,HLS-VI.S30.T01KAU.2026334T220921.v2.0,HLS-VI.S30.T01KAU.2026334T220921.v2.0_stac.json,4523,2026-12-02T00:23:52.000Z,NA
 ```
 
 Only files under `<PRODUCT>/data/` ending in `.tif`, `.jpg`, `.xml`, or
