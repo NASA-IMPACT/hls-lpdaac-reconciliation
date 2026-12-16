@@ -37,7 +37,8 @@ Test `to_csv`:
     >>> from hls_lpdaac_reconciliation.generate_report import REPORT_FIELD_NAMES, to_csv
 
     >>> record = {"checksum": "NA",
-    ...           "filename": "foo.tif",
+    ...           "filename": "foo.v2.0.tif",
+    ...           "granule_id": "foo.v2.0",
     ...           "last_modified": "2025-07-18T18:06:42.123Z",
     ...           "short_name": "HLSS30_VI",
     ...           "size": "1234",
@@ -47,16 +48,20 @@ Test `to_csv`:
     ...     csvpath = Path(tmpdir) / "report.csv"
     ...     nrows = to_csv(csvpath, [record])
     ...
+    ...     raw = csvpath.read_bytes()
     ...     with csvpath.open() as csvfile:
     ...         reader = csv.DictReader(csvfile, fieldnames=REPORT_FIELD_NAMES)
     ...         records = list(reader)
     >>> nrows
     1
+    >>> raw
+    b'HLSS30_VI,v2.0,foo.v2.0,foo.v2.0.tif,1234,2025-07-18T18:06:42.123Z,NA\r\n'
 
     >>> records
     [{'short_name': 'HLSS30_VI',
       'version': 'v2.0',
-      'filename': 'foo.tif',
+      'granule_id': 'foo.v2.0',
+      'filename': 'foo.v2.0.tif',
       'size': '1234',
       'last_modified': '2025-07-18T18:06:42.123Z',
       'checksum': 'NA'}]

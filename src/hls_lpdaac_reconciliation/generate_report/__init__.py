@@ -14,6 +14,7 @@ if TYPE_CHECKING:  # pragma: no cover
 REPORT_FIELD_NAMES: Sequence[str] = (
     "short_name",
     "version",
+    "granule_id",
     "filename",
     "size",
     "last_modified",
