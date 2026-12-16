@@ -15,6 +15,10 @@ if TYPE_CHECKING:
 
 GRANULE_ID_PATTERN = re.compile(r"^(?P<granule_id>.+\.v\d(?:\.\d)*)")
 
+# Report statuses of files whose granules need a retrigger.  Other statuses (e.g.
+# "running", "queued") are granules that LP DAAC is still ingesting.
+RETRIGGER_STATUSES = frozenset({"missing", "failed", "cksum_err"})
+
 
 def report_location(message: str) -> tuple[str, str] | None:
     """Extract AWS S3 bucket and key of reconciliation report from SNS message.
@@ -52,7 +56,7 @@ def group_granule_ids(
         Mapping[
             # collection_id -> {"report": files}
             str,
-            # {"report": {filename: {"granuleId": granule_id}}}, or
+            # {"report": {filename: {"granuleId": ..., "status": ...}}}, or
             # {"exception": message} when reconciliation failed
             Mapping[Literal["report", "exception"], Any],
         ]
@@ -68,7 +72,8 @@ def group_granule_ids(
                 "<SHORT_NAME>___<VERSION>": {
                     "report": {
                         "<FILENAME>": {
-                            "granuleId": "<GRANULE_ID>"
+                            "granuleId": "<GRANULE_ID>",
+                            "status": "<STATUS>"
                         },
                         ...
                     }
@@ -83,6 +88,8 @@ def group_granule_ids(
     - `<VERSION>`: version of the collection (e.g., `2.0`)
     - `<FILENAME>`: base filename of a file within a granule
     - `<GRANULE_ID>`: ID of the granule that contains the file
+    - `<STATUS>`: reconciliation status of the file (e.g., `missing`, `failed`,
+      `running`)
 
     A collection whose reconciliation failed has an `"exception"` field (a string
     describing the failure) in place of `"report"`.
@@ -91,8 +98,9 @@ def group_granule_ids(
     report sequence, and the separator is a sequence of 3 underscores (`_`), as per
     Cumulus convention.
 
-    Returns the total count of files and all of the unique `<GRANULE_ID>` values
-    (as a sorted tuple), grouped by unique collection ID:
+    Considers only files with a status in `RETRIGGER_STATUSES`.  Returns the count
+    of those files and their unique `<GRANULE_ID>` values (as a sorted tuple),
+    grouped by unique collection ID:
 
         {
             "<SHORT_NAME>___<VERSION>": (<FILE COUNT>, ("<GRANULE_ID>", ...)),
@@ -106,17 +114,17 @@ def group_granule_ids(
                     f"Reconciliation of {collection_id} failed: {exception}"
                 )
 
+    def retrigger_filenames(files: Mapping[str, Mapping[str, Any]]) -> list[str]:
+        return [
+            filename
+            for filename, info in files.items()
+            if info.get("status") in RETRIGGER_STATUSES
+        ]
+
     return {
         collection_id: (
-            len(collection_info["report"]),
-            tuple(
-                sorted(
-                    {
-                        granule_id_for_file(filename)
-                        for filename in collection_info["report"]
-                    }
-                )
-            ),
+            len(filenames := retrigger_filenames(collection_info["report"])),
+            tuple(sorted({granule_id_for_file(filename) for filename in filenames})),
         )
         for collection_report in report
         for collection_id, collection_info in collection_report.items()
