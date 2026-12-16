@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from unittest.mock import patch
 
 import pytest
@@ -10,6 +11,7 @@ from hls_lpdaac_reconciliation.response import (
     notification_trigger_key,
     twin_notification_trigger_key,
 )
+from .conftest import make_json_message, make_sns_event
 
 
 @pytest.mark.vcr()
@@ -69,10 +71,43 @@ def test_no_discrepancies(
     from hls_lpdaac_reconciliation.response.index import handler
 
     # handler should return immediately with an empty object since the message's
-    # subject contains "Ok"
+    # status is "Ok"
     assert {} == handler(
         sns_event_no_discrepancies, None, hls_forward_bucket=s3_bucket.name
     )
+
+
+def test_unknown_status_raises(s3_report_bucket: Bucket, s3_bucket: Bucket) -> None:
+    from hls_lpdaac_reconciliation.response.index import handler
+
+    event = make_sns_event(
+        subject="Rec-Report HLS cnsld-cumulus-prod4 HLS_reconcile_2024239_2.0.rpt",
+        message=make_json_message(
+            bucket=s3_report_bucket.name, key="reports/x.json", status="bogus"
+        ),
+    )
+
+    with pytest.raises(ValueError, match="'bogus'"):
+        handler(event, None, hls_forward_bucket=s3_bucket.name)
+
+
+def test_report_with_exception_raises(
+    s3_report_bucket: Bucket, s3_bucket: Bucket
+) -> None:
+    from hls_lpdaac_reconciliation.response.index import handler
+
+    report = [
+        {"HLSM30___2.0": {"sent": 1, "exception": "granule_id not found in input"}}
+    ]
+    key = "reports/HLS_reconcile_2026347_M30_2.0.json"
+    s3_report_bucket.put_object(Key=key, Body=json.dumps(report).encode())
+    event = make_sns_event(
+        subject="Rec-Report HLS cnsld-cumulus-prod4 HLS_reconcile_2026347_M30_2.0.rpt",
+        message=make_json_message(bucket=s3_report_bucket.name, key=key),
+    )
+
+    with pytest.raises(ValueError, match="HLSM30___2.0.*granule_id not found in input"):
+        handler(event, None, hls_forward_bucket=s3_bucket.name)
 
 
 GRANULE_ID = "HLS.S30.T07KFS.2026334T193849.v2.0"

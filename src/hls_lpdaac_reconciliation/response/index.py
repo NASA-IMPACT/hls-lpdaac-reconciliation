@@ -14,9 +14,9 @@ if TYPE_CHECKING:  # pragma: no cover
     from aws_lambda_typing.events import SNSEvent
 
 from hls_lpdaac_reconciliation.response import (
-    extract_report_location,
     group_granule_ids,
     notification_trigger_key,
+    report_location,
     summarize_report,
     twin_notification_trigger_key,
 )
@@ -44,7 +44,7 @@ def handler(
 ) -> Mapping[str, Mapping[Status, int]]:
     """Handle AWS SNS message from LPDAAC regarding Cumulus ingestion reconciliation.
 
-    Skip message if the subject of the message contains `"Ok"`.  In this case, there
+    Skip message if the `status` of the JSON message is `"Ok"`.  In this case, there
     are no discrepancies (i.e., LPDAAC successfully ingested all granules that we
     notified them about since the last report).
 
@@ -80,14 +80,11 @@ def handler(
     subject = sns_message["Subject"]
     print("Subject:", subject)
 
-    if subject and "Ok" in subject:
-        # When the subject contains (ends with) "Ok", the message itself
-        # indicates that there are no discrepencies, so there's nothing to do.
-        # Example: "[External] Rec-Report HLS lp-prod HLS_reconcile_2024240_2.0.rpt Ok"
+    if (location := report_location(sns_message["Message"])) is None:
+        # The message status is "Ok", so there are no discrepancies to handle.
         return {}
 
-    message = sns_message["Message"]
-    report_bucket_name, report_key = extract_report_location(message)
+    report_bucket_name, report_key = location
     report = read_report(report_bucket_name, report_key)
     data_bucket_name = (
         hls_historical_bucket or os.environ["HLS_HISTORICAL_BUCKET"]

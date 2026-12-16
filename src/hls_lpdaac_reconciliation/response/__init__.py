@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Literal, Mapping, Sequence, TypeVar
+from typing import TYPE_CHECKING, Any, Literal, Mapping, Sequence, TypeVar
 
 K = TypeVar("K")
 V = TypeVar("V")
@@ -15,34 +16,35 @@ if TYPE_CHECKING:
 GRANULE_ID_PATTERN = re.compile(r"^(?P<granule_id>.+\.v\d(?:\.\d)*)")
 
 
-def extract_report_location(message: str) -> tuple[str, str]:
+def report_location(message: str) -> tuple[str, str] | None:
     """Extract AWS S3 bucket and key of reconciliation report from SNS message.
 
-    Expect message to be a multi-line string with AWS S3 location of the report
-    embedded in the message in the form "Report available at BUCKET/KEY.", where
-    BUCKET is the name of the bucket containing the report, and KEY is the full
-    object key of the report within the bucket.
+    Expect message to be a JSON object with a `status` field.  When `status` is
+    `"Ok"`, there are no discrepancies, and there is no report to read.  When
+    `status` is `"discrepancies"`, the `reconciliation_bucket` and `output_report`
+    fields give the S3 bucket and key of the report.
 
     Returns
     -------
     (bucket_name, key)
-        tuple indicating AWS S3 location of reconciliation report
+        tuple indicating AWS S3 location of reconciliation report, or `None` when
+        there are no discrepancies
 
     Raises
     ------
     ValueError
-        if the message does not contain text indicating a report location
+        if the status is neither `"Ok"` nor `"discrepancies"`
     """
 
-    if match := re.search(
-        r"Report\s+available\s+at\s+(?P<loc>.+)[.]", message, re.MULTILINE
-    ):
-        location = match["loc"]
-        bucket, key = location.split("/", 1)
+    body = json.loads(message)
 
-        return bucket, key
-
-    raise ValueError(f"Cannot determine report location from message: '{message}'")
+    match status := body.get("status"):
+        case "Ok":
+            return None
+        case "discrepancies":
+            return body["reconciliation_bucket"], body["output_report"]
+        case _:
+            raise ValueError(f"Unknown reconciliation status: {status!r}")
 
 
 def group_granule_ids(
@@ -50,11 +52,9 @@ def group_granule_ids(
         Mapping[
             # collection_id -> {"report": files}
             str,
-            Mapping[
-                Literal["report"],
-                # filename -> {"granuleId": granule_id}
-                Mapping[str, Mapping[Literal["granuleId"], str]],
-            ],
+            # {"report": {filename: {"granuleId": granule_id}}}, or
+            # {"exception": message} when reconciliation failed
+            Mapping[Literal["report", "exception"], Any],
         ]
     ],
 ) -> Mapping[str, tuple[int, Sequence[str]]]:
@@ -84,6 +84,9 @@ def group_granule_ids(
     - `<FILENAME>`: base filename of a file within a granule
     - `<GRANULE_ID>`: ID of the granule that contains the file
 
+    A collection whose reconciliation failed has an `"exception"` field (a string
+    describing the failure) in place of `"report"`.
+
     Assumes `<SHORT_NAME>___<VERSION>` values are unique across all items within the
     report sequence, and the separator is a sequence of 3 underscores (`_`), as per
     Cumulus convention.
@@ -96,6 +99,13 @@ def group_granule_ids(
             ...
         }
     """
+    for collection_report in report:
+        for collection_id, collection_info in collection_report.items():
+            if (exception := collection_info.get("exception")) is not None:
+                raise ValueError(
+                    f"Reconciliation of {collection_id} failed: {exception}"
+                )
+
     return {
         collection_id: (
             len(collection_info["report"]),
