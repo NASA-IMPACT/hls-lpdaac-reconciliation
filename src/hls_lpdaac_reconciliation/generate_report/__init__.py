@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import csv
 import datetime as dt
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from pathlib import Path
 
 TYPE_CHECKING = False
@@ -19,6 +19,49 @@ REPORT_FIELD_NAMES: Sequence[str] = (
     "last_modified",
     "checksum",
 )
+
+
+# Collection short names in LP DAAC's Cumulus that differ from "HLS" + product.
+COLLECTION_SHORT_NAMES: Mapping[str, str] = {"M30": "HLSM30_VI"}
+
+
+def collection_short_name(product: str) -> str:
+    """Collection short name of a product (S3 key prefix).
+
+    Examples
+    --------
+    >>> collection_short_name("L30_VI")
+    'HLSL30_VI'
+    >>> collection_short_name("M30")
+    'HLSM30_VI'
+    """
+    return COLLECTION_SHORT_NAMES.get(product, f"HLS{product}")
+
+
+def product_for_short_name(short_name: str) -> str:
+    """Product (S3 key prefix) of a collection short name.
+
+    Examples
+    --------
+    >>> product_for_short_name("HLSL30_VI")
+    'L30_VI'
+    >>> product_for_short_name("HLSM30_VI")
+    'M30'
+    """
+    products = {name: product for product, name in COLLECTION_SHORT_NAMES.items()}
+
+    return products.get(short_name, short_name.removeprefix("HLS"))
+
+
+def short_name_sql() -> str:
+    """Athena SQL expression for the collection short name of an S3 `key` column."""
+    product = "regexp_extract(key, '^[^/]+')"
+    whens = "".join(
+        f"\n    WHEN '{product_}' THEN '{name}'"
+        for product_, name in COLLECTION_SHORT_NAMES.items()
+    )
+
+    return f"CASE {product}{whens}\n    ELSE concat('HLS', {product})\nEND"
 
 
 def product_key_pattern(product_prefixes: Sequence[str]) -> str:

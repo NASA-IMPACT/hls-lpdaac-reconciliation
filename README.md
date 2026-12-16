@@ -121,12 +121,14 @@ describes one file and has these columns, in order:
 
 | Column          | Description                                                | Example                                         |
 | --------------- | ---------------------------------------------------------- | ----------------------------------------------- |
-| `short_name`    | `HLS` followed by the product                              | `HLSS30_VI`                                     |
+| `short_name`    | Collection short name: `HLS` followed by the product (*)   | `HLSS30_VI`                                     |
 | `version`       | Product version, without the `v` prefix                    | `2.0`                                           |
 | `filename`      | Basename of the file, including its extension              | `HLS-VI.S30.T01KAU.2026334T220921.v2.0.EVI.tif` |
 | `size`          | File size in bytes                                         | `282708`                                        |
 | `last_modified` | S3 last modified time (UTC), as `YYYY-MM-DDTHH:mm:ss.SSSZ` | `2026-12-02T00:23:51.000Z`                      |
 | `checksum`      | Always `NA`                                                | `NA`                                            |
+
+(*) Except `M30`, whose collection short name is `HLSM30_VI`.
 
 For example:
 
