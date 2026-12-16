@@ -102,3 +102,20 @@ Every matched file has a version in its basename, so its granule ID exists:
     True
     >>> bool(re.match(only_m30, "S30/data/2026334/x/x.v2.0.B01.tif"))
     False
+
+Test collection short names:
+
+    >>> from hls_lpdaac_reconciliation.generate_report import (
+    ...     collection_short_name, product_for_short_name, short_name_sql)
+
+    >>> [collection_short_name(p) for p in _DEFAULT_PRODUCT_PREFIXES]
+    ['HLSS30', 'HLSL30', 'HLSM30_VI', 'HLSS30_VI', 'HLSL30_VI']
+    >>> [product_for_short_name(collection_short_name(p))
+    ...  for p in _DEFAULT_PRODUCT_PREFIXES]
+    ['S30', 'L30', 'M30', 'S30_VI', 'L30_VI']
+
+    >>> print(short_name_sql())
+    CASE regexp_extract(key, '^[^/]+')
+        WHEN 'M30' THEN 'HLSM30_VI'
+        ELSE concat('HLS', regexp_extract(key, '^[^/]+'))
+    END

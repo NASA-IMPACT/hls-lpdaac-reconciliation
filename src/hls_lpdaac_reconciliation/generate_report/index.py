@@ -20,7 +20,9 @@ if TYPE_CHECKING:  # pragma: no cover
 from hls_lpdaac_reconciliation.generate_report import (
     as_records,
     parse_date,
+    product_for_short_name,
     product_key_pattern,
+    short_name_sql,
     to_csv,
 )
 
@@ -167,9 +169,9 @@ def generate_report(
     key_pattern = product_key_pattern(product_prefixes)
     sql = rf"""
     SELECT
-        -- short_name is the concatenation of "HLS" and the first component of the key.
-        -- For example, "HLSL30_VI" for key "L30_VI/data/2025067/HLS-VI.L30.T...".
-        regexp_replace(key, '^([^/]+).*', 'HLS$1') AS short_name,
+        -- short_name is the collection short name of the product (the first component
+        -- of the key).  For example, "HLSL30_VI" for key "L30_VI/data/2025067/...".
+        {short_name_sql()} AS short_name,
         regexp_extract(key, 'v([0-9]+(?:\.[0-9]+)*)', 1) AS version,
         -- Same rule as granule_id_for_file on the response side: the filename
         -- through the version number.  Twin manifests live under <granule_id>/twin/,
@@ -209,7 +211,7 @@ def generate_report(
     # groupby *assumes* items are in sorted order, so it can remain completely
     # lazy, which is why we sorted first by short_name in our query above.
     for product, product_records in groupby(
-        records, lambda rec: rec["short_name"].removeprefix("HLS")
+        records, lambda rec: product_for_short_name(rec["short_name"])
     ):
         product_report_url = report_output_url_format.format(product=product)
         write_records_to_s3(s3, product_records, product_report_url)

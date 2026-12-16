@@ -13,6 +13,8 @@ import pytest
 from mypy_boto3_s3 import S3Client
 from mypy_boto3_sqs import SQSClient
 
+from hls_lpdaac_reconciliation.generate_report import product_for_short_name
+
 
 def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
     # We dynamically parameterize report_uri values since they must be generated
@@ -241,7 +243,7 @@ def test_inventory_report_generation(
     # The report should be for 1 specific product
     short_names: set[str] = set(report_df["short_name"])
     assert len(short_names) == 1
-    product = list(short_names)[0].removeprefix("HLS")
+    product = product_for_short_name(list(short_names)[0])
 
     # Select only inventory files related to report's product
     product_inventory_df = inventory_df.query(
