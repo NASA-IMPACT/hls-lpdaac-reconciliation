@@ -87,6 +87,16 @@ Test `product_key_pattern`:
     >>> bool(re.match(pattern, "XM30/data/2026334/x/x.v2.0.B01.tif"))
     False
 
+Every matched file has a version in its basename, so its granule ID exists:
+
+    >>> bool(re.match(pattern, "S30/data/2026334/x/notes.tif"))
+    False
+    >>> bool(re.match(pattern, "S30/data/2026334/x.v2.0/thumbnail.jpg"))
+    False
+    >>> all(re.match(pattern, f"S30/data/2026334/g.v2.0/g.v2.0{suffix}")
+    ...     for suffix in (".B01.tif", ".jpg", ".cmr.xml", "_stac.json"))
+    True
+
     >>> only_m30 = product_key_pattern(["M30"])
     >>> bool(re.match(only_m30, m30))
     True

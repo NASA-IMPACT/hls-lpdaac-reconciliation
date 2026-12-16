@@ -91,6 +91,19 @@ def test_unknown_status_raises(s3_report_bucket: Bucket, s3_bucket: Bucket) -> N
         handler(event, None, hls_forward_bucket=s3_bucket.name)
 
 
+def test_unparseable_message_is_logged(
+    s3_bucket: Bucket, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from hls_lpdaac_reconciliation.response.index import handler
+
+    event = make_sns_event(subject="Rec-Report HLS", message="Not JSON at all")
+
+    with pytest.raises(ValueError):
+        handler(event, None, hls_forward_bucket=s3_bucket.name)
+
+    assert "Not JSON at all" in capsys.readouterr().out
+
+
 def test_report_with_exception_raises(
     s3_report_bucket: Bucket, s3_bucket: Bucket
 ) -> None:

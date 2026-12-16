@@ -25,6 +25,9 @@ REPORT_FIELD_NAMES: Sequence[str] = (
 def product_key_pattern(product_prefixes: Sequence[str]) -> str:
     """Regex matching S3 keys of reportable files for the given product prefixes.
 
+    A reportable file has a version (`.v<digit>`) in its basename, from which the
+    report derives the file's granule ID.
+
     Examples
     --------
     >>> import re
@@ -34,7 +37,10 @@ def product_key_pattern(product_prefixes: Sequence[str]) -> str:
     >>> bool(re.match(pattern, "S30/data/2026334/g/g.v2.0.B01.tif"))
     False
     """
-    return rf"^({'|'.join(product_prefixes)})/data/.*(tif|jpg|xml|stac\.json)$"
+    return (
+        rf"^({'|'.join(product_prefixes)})/data/.*/"
+        r"[^/]*\.v[0-9][^/]*(tif|jpg|xml|stac\.json)$"
+    )
 
 
 def parse_date(date_str: str) -> dt.date:

@@ -78,9 +78,11 @@ def handler(
     """
     sns_message = event["Records"][0]["Sns"]
     subject = sns_message["Subject"]
+    message = sns_message["Message"]
     print("Subject:", subject)
+    print("Message:", message)
 
-    if (location := report_location(sns_message["Message"])) is None:
+    if (location := report_location(message)) is None:
         # The message status is "Ok", so there are no discrepancies to handle.
         return {}
 
